@@ -15,7 +15,7 @@ import 'package:test/core/extensions/context_extension.dart';
 import 'package:test/core/routes/app_routes.dart';
 import 'package:test/core/style/fonts/font_family_helper.dart';
 import 'package:test/core/style/fonts/font_weight_helper.dart';
-import 'package:test/core/utils/PickFileUtils.dart';
+import 'package:test/core/utils/pickFileUtils.dart';
 import 'package:test/features/teacher/add_courses/data/model/courses_model.dart';
 import 'package:test/features/teacher/add_courses/presentation/cubit/add_course_cubit.dart';
 import 'package:test/features/teacher/add_courses/presentation/widget/build_drop_down.dart';

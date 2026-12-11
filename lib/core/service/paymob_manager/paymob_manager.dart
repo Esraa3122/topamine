@@ -20,15 +20,12 @@ class PaymobManager {
     if (kDebugMode) {
       print('---- CREATE PAYMENT START ----');
     }
-    if (kDebugMode) {
-      print('Amount: $amount, Currency: $currency, User: $userEmail');
-    }
 
+    if (PrefKeys.apiKey.isEmpty) {
+      throw StateError('Payments are not configured.');
+    }
     try {
       final authToken = await _getAuthenticationToken();
-      if (kDebugMode) {
-        print('Auth Token: $authToken');
-      }
 
       final orderId = await _getOrderId(
         authenticationToken: authToken,
@@ -49,15 +46,12 @@ class PaymobManager {
         userName: userName,
         userEmail: userEmail,
       );
-      if (kDebugMode) {
-        print('Payment Key: $paymentKey');
-      }
 
       await _savePaymentDataToFirestore(
         amount: amount,
         currency: currency,
         orderId: lastOrderId,
-        paymentKey: paymentKey,
+
         status: 'pending',
         userId: userId,
         userName: userName,
@@ -72,13 +66,7 @@ class PaymobManager {
       }
 
       return paymentKey;
-    } catch (e, s) {
-      if (kDebugMode) {
-        print('Pay error: $e');
-      }
-      if (kDebugMode) {
-        print('Stacktrace: $s');
-      }
+    } catch (_) {
       throw Exception('Failed to create payment');
     }
   }
@@ -103,13 +91,13 @@ class PaymobManager {
       }
 
       await FirebaseFirestore.instance
-        .collection('payments')
-        .doc(orderId)
-        .update({'status': 'success'});
+          .collection('payments')
+          .doc(orderId)
+          .update({'status': 'success'});
 
-        if (kDebugMode) {
-          print('Payment $orderId updated to paid');
-        }
+      if (kDebugMode) {
+        print('Payment $orderId updated to paid');
+      }
 
       await saveCourseEnrollment(
         userId: userId,
@@ -169,9 +157,6 @@ class PaymobManager {
       'https://accept.paymob.com/api/auth/tokens',
       data: {'api_key': PrefKeys.apiKey},
     );
-    if (kDebugMode) {
-      print('Auth Response: ${response.statusCode} -> ${response.data}');
-    }
     return response.data['token'].toString();
   }
 
@@ -193,9 +178,6 @@ class PaymobManager {
         'redirect_url': redirectUrl,
       },
     );
-    if (kDebugMode) {
-      print('Order Response: ${response.statusCode} -> ${response.data}');
-    }
     return int.parse(response.data['id'].toString());
   }
 
@@ -207,50 +189,40 @@ class PaymobManager {
     required String userName,
     required String userEmail,
   }) async {
-    try {
-      final response = await Dio().post(
-        'https://accept.paymob.com/api/acceptance/payment_keys',
-        data: {
-          'expiration': 3600,
-          'auth_token': authenticationToken,
-          'order_id': orderId,
-          'integration_id': PrefKeys.integartionIdcard,
-          'amount_cents': amount,
-          'currency': currency,
-          'billing_data': {
-            'first_name': 'Esraa',
-            'last_name': 'Elshike',
-            'email': userEmail,
-            'phone_number': '+201006933534',
-            'apartment': '1',
-            'floor': '1',
-            'street': 'Test Street',
-            'building': '123',
-            'shipping_method': 'PKG',
-            'postal_code': '12345',
-            'city': 'Cairo',
-            'country': 'EG',
-            'state': 'Cairo',
-          },
+    final response = await Dio().post(
+      'https://accept.paymob.com/api/acceptance/payment_keys',
+      data: {
+        'expiration': 3600,
+        'auth_token': authenticationToken,
+        'order_id': orderId,
+        'integration_id': PrefKeys.integartionIdcard,
+        'amount_cents': amount,
+        'currency': currency,
+        'billing_data': {
+          'first_name': 'Esraa',
+          'last_name': 'Elshike',
+          'email': userEmail,
+          'phone_number': '+201006933534',
+          'apartment': '1',
+          'floor': '1',
+          'street': 'Test Street',
+          'building': '123',
+          'shipping_method': 'PKG',
+          'postal_code': '12345',
+          'city': 'Cairo',
+          'country': 'EG',
+          'state': 'Cairo',
         },
-      );
-      if (kDebugMode) {
-        print('PaymentKey Response: ${response.statusCode} -> ${response.data}');
-      }
-      return response.data['token'].toString();
-    } on DioException catch (e) {
-      if (kDebugMode) {
-        print('PaymentKey Error Data: ${e.response?.data}');
-      }
-      rethrow;
-    }
+      },
+    );
+    return response.data['token'].toString();
   }
 
   Future<void> _savePaymentDataToFirestore({
     required int amount,
     required String currency,
     required String orderId,
-    required String paymentKey,
+
     required String status,
     required String userId,
     required String userName,
@@ -271,7 +243,7 @@ class PaymobManager {
       'amount': amount,
       'currency': currency,
       'orderId': orderId,
-      'paymentKey': paymentKey,
+
       'status': status,
       'timestamp': FieldValue.serverTimestamp(),
     });

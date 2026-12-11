@@ -70,17 +70,16 @@ class _CourseDetailsBodyState extends State<CourseDetailsBody> {
   }
 
   int parseDurationToMinutes(String? duration) {
-  if (duration == null || duration.isEmpty) return 0;
+    if (duration == null || duration.isEmpty) return 0;
 
-  final parts = duration.split(':');
-  if (parts.length != 2) return 0;
+    final parts = duration.split(':');
+    if (parts.length != 2) return 0;
 
-  final hours = int.tryParse(parts[0]) ?? 0;
-  final minutes = int.tryParse(parts[1]) ?? 0;
+    final hours = int.tryParse(parts[0]) ?? 0;
+    final minutes = int.tryParse(parts[1]) ?? 0;
 
-  return hours * 60 + minutes;
-}
-
+    return hours * 60 + minutes;
+  }
 
   Future<int> getEnrolledStudentCount(String courseId) async {
     final snapshot = await FirebaseFirestore.instance
@@ -103,8 +102,8 @@ class _CourseDetailsBodyState extends State<CourseDetailsBody> {
     final endDate = widget.course.endDate;
     final difference = endDate!.difference(now);
     final totalDuration = widget.course.lectures!
-    .map((e) => parseDurationToMinutes(e.duration))
-    .fold<int>(0, (a, b) => a + b);
+        .map((e) => parseDurationToMinutes(e.duration))
+        .fold<int>(0, (a, b) => a + b);
     final hours = totalDuration ~/ 60;
     final minutes = totalDuration % 60;
 
@@ -112,9 +111,7 @@ class _CourseDetailsBodyState extends State<CourseDetailsBody> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SizedBox(
-            height: 20.h,
-          ),
+          SizedBox(height: 20.h),
           Stack(
             children: [
               Image.network(
@@ -204,9 +201,7 @@ class _CourseDetailsBodyState extends State<CourseDetailsBody> {
                     SizedBox(width: 4.w),
                     TextApp(
                       text:
-                          '${context.translate(LangKeys.startDate)} ${DateFormat(
-                                                  'yyyy/MM/dd',
-                                                ).format(widget.course.startDate!)}',
+                          '${context.translate(LangKeys.startDate)} ${DateFormat('yyyy/MM/dd').format(widget.course.startDate!)}',
                       theme: context.textStyle.copyWith(
                         color: context.color.textColor!.withOpacity(0.6),
                         fontSize: 13.sp,
@@ -226,9 +221,7 @@ class _CourseDetailsBodyState extends State<CourseDetailsBody> {
                     SizedBox(width: 4.w),
                     TextApp(
                       text:
-                          '${context.translate(LangKeys.endDate)} ${DateFormat(
-                                                  'yyyy/MM/dd',
-                                                ).format(widget.course.endDate!)}',
+                          '${context.translate(LangKeys.endDate)} ${DateFormat('yyyy/MM/dd').format(widget.course.endDate!)}',
                       theme: context.textStyle.copyWith(
                         color: context.color.textColor!.withOpacity(0.6),
                         fontSize: 13.sp,
@@ -359,7 +352,6 @@ class _CourseDetailsBodyState extends State<CourseDetailsBody> {
 
                     final reviews = snapshot.data!.docs;
                     final latestReviews = reviews.take(4).toList();
-
 
                     final avgRating =
                         reviews
@@ -631,15 +623,15 @@ class _CourseDetailsBodyState extends State<CourseDetailsBody> {
           _isEnrolled = true;
         });
 
-        await context.pushNamed(
-          AppRoutes.videoPlayerScreen,
-          arguments: course,
-        );
+        await context.pushNamed(AppRoutes.videoPlayerScreen, arguments: course);
       }
-    } catch (e) {
-      if (kDebugMode) {
-        print('Pay error: $e');
-      }
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Unable to start checkout. Please try again later.'),
+        ),
+      );
     }
   }
 }

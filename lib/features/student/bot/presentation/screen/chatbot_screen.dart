@@ -19,54 +19,61 @@ class ChatbotScreen extends StatefulWidget {
 
 class _ChatbotScreenState extends State<ChatbotScreen> {
   final List<Message> _messages = [
-    const Message(
-      message: 'أهلا 👋\n كيف يمكننى مساعدتك ؟',
-    ),
+    const Message(message: 'أهلا 👋\n كيف يمكننى مساعدتك ؟'),
   ];
   final TextEditingController _textEditingController = TextEditingController();
   bool _isTyping = false;
 
   Future<void> handleSubmit() async {
     final prompt = _textEditingController.text.trim();
-    if (prompt.isEmpty) return;
-
-    setState(() {
-      _messages.insert(
-        0,
-        Message(
-          isUser: true,
-          message: prompt,
+    if (prompt.isEmpty || _isTyping) return;
+    const apiKey = String.fromEnvironment('GEMINI_API_KEY');
+    if (apiKey.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Chat is unavailable. The service is not configured.'),
         ),
       );
+      return;
+    }
+
+    setState(() {
+      _messages.insert(0, Message(isUser: true, message: prompt));
       _textEditingController.clear();
-      _isTyping = true; 
+      _isTyping = true;
     });
 
     try {
-      final model = GenerativeModel(
-        model: 'gemini-1.5-flash',
-        apiKey: 'AIzaSyDT_K1WmbFE4sT1ekAU_UJvH6QN3hhvroY',
-      );
+      final model = GenerativeModel(model: 'gemini-1.5-flash', apiKey: apiKey);
 
       final response = await model.generateContent([Content.text(prompt)]);
 
-      // await Future.delayed(const Duration(seconds: 1));
+      if (!mounted) return;
 
       setState(() {
         _isTyping = false;
         _messages.insert(
           0,
-          Message(
-            message: response.text != null ? response.text!.trim() : '',
-          ),
+          Message(message: response.text != null ? response.text!.trim() : ''),
         );
       });
-    } catch (e) {
+    } catch (_) {
+      if (!mounted) return;
       setState(() {
         _isTyping = false;
       });
-      debugPrint(e.toString());
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Could not get a reply. Please try again.'),
+        ),
+      );
     }
+  }
+
+  @override
+  void dispose() {
+    _textEditingController.dispose();
+    super.dispose();
   }
 
   @override
@@ -88,23 +95,23 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                 TextApp(
+                TextApp(
                   text: 'Gemini Bot',
                   theme: TextStyle(
                     fontWeight: FontWeightHelper.bold,
                     fontFamily: FontFamilyHelper.cairoArabic,
                     letterSpacing: 0.5,
-                    color: context.color.textColor
-                    ),
+                    color: context.color.textColor,
+                  ),
                 ),
                 TextApp(
-                  text:  _isTyping ? 'يكتب...' : 'متصل الآن',
+                  text: _isTyping ? 'يكتب...' : 'متصل الآن',
                   theme: const TextStyle(
-                    fontSize: 12, 
+                    fontSize: 12,
                     color: Colors.white70,
                     fontFamily: FontFamilyHelper.cairoArabic,
-                    letterSpacing: 0.5
-                    ),
+                    letterSpacing: 0.5,
+                  ),
                 ),
               ],
             ),
@@ -115,7 +122,7 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
           onPressed: () {
             context.pop();
           },
-          icon: Icon(Icons.arrow_back_ios, color: context.color.textColor,),
+          icon: Icon(Icons.arrow_back_ios, color: context.color.textColor),
         ),
       ),
       body: Column(
@@ -157,10 +164,7 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  SpinKitThreeBounce(
-                    color: Colors.grey.shade700,
-                    size: 18,
-                  ),
+                  SpinKitThreeBounce(color: Colors.grey.shade700, size: 18),
                 ],
               ),
             ),

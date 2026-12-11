@@ -1,30 +1,34 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
-import 'package:flutter/material.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
-
-import 'package:test/my_app.dart';
+import 'package:test/features/student/chat/data/models/chats_model.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  test('messages round-trip with Firestore timestamps', () {
+    final original = Message(
+      message: 'Hello',
+      uId: 'alice',
+      uName: 'Alice',
+      uEmail: '',
+      date: 1234,
+      isRead: true,
+      readAt: 2345,
+    );
+    final encoded = original.toJson();
+    expect(encoded['createdAt'], isA<Timestamp>());
+    expect(Message.fromJson(encoded).toJson(), encoded);
+  });
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
-
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
-
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+  test('reads older messages without sender details or a read receipt', () {
+    final message = Message.fromJson({
+      'message': 'Hi',
+      'createdBy': 'alice',
+      'createdAt': 1234,
+      'emailUser': null,
+    });
+    expect(message.uEmail, isEmpty);
+    expect(message.uName, 'No Name');
+    expect(message.date, 1234);
+    expect(message.isRead, isFalse);
+    expect(message.readAt, isNull);
   });
 }
