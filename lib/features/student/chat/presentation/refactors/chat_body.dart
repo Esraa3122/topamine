@@ -11,7 +11,8 @@ import 'package:test/features/student/chat/presentation/widgets/chat_buble_for_s
 import 'package:test/features/student/chat/presentation/widgets/chat_buble_for_teacher.dart';
 
 class ChatBody extends StatefulWidget {
-  const ChatBody({required this.chatId, super.key});
+  const ChatBody({required this.chatId, required this.otherUserId, super.key});
+  final String otherUserId;
   final String chatId;
 
   @override
@@ -19,16 +20,13 @@ class ChatBody extends StatefulWidget {
 }
 
 class _ChatBodyState extends State<ChatBody> {
-  late final CollectionReference messages;
+  late final CollectionReference<Map<String, dynamic>> messages;
+  bool _sending = false;
 
   final TextEditingController controller = TextEditingController();
   final ScrollController _controller = ScrollController();
 
-  final String currentUserId = FirebaseAuth.instance.currentUser!.uid;
-  
-  final String? currentUserEmail = FirebaseAuth.instance.currentUser!.email;
-  final String? currentUserName =
-      FirebaseAuth.instance.currentUser!.displayName ?? 'No Name';
+  String? get currentUserId => FirebaseAuth.instance.currentUser?.uid;
 
   String _formatDateHeader(DateTime date) {
     final now = DateTime.now();
@@ -54,50 +52,63 @@ class _ChatBodyState extends State<ChatBody> {
         .collection('messages');
   }
 
-Future<void> sendMessage(String messageText) async {
-  final messageData = {
-    'message': messageText,
-    'createdAt': Timestamp.now(),
-    'createdBy': currentUserId,
-    'name': currentUserName,
-    'emailUser': currentUserEmail,
-    'isRead': false,
-    'readAt': null,
-  };
-
-  final chatRef = FirebaseFirestore.instance
-      .collection('chats')
-      .doc(widget.chatId);
-
-  await messages.add(messageData);
-
-  final chatDoc = await chatRef.get();
-
-  if (chatDoc.exists) {
-    final docData = chatDoc.data() ?? {};
-    final participants = List<String>.from(docData['participants'] as List? ?? []);
-
-    if (!participants.contains(currentUserId)) {
-      participants.add(currentUserId);
-    }
-
-    await chatRef.set({
-      'participants': participants,
-      'lastMessage': messageText, 
-      'lastMessageTime': Timestamp.now(),
-    }, SetOptions(merge: true));
-  } else {
-    await chatRef.set({
-      'participants': [currentUserId],
-      'lastMessage': messageText, 
-      'lastMessageTime': Timestamp.now(),
-    });
+  @override
+  void dispose() {
+    controller.dispose();
+    _controller.dispose();
+    super.dispose();
   }
-}
 
+  Future<void> _sendMessage() async {
+    final draft = controller.text;
+    final text = draft.trim();
+    final user = FirebaseAuth.instance.currentUser;
+    if (text.isEmpty || _sending || user == null) return;
 
-  Future<void> markMessageAsRead(DocumentSnapshot doc) async {
-    final data = doc.data()! as Map<String, dynamic>;
+    setState(() => _sending = true);
+    try {
+      final now = Timestamp.now();
+      final message = Message(
+        message: text,
+        uId: user.uid,
+        uName: user.displayName ?? 'No Name',
+        uEmail: user.email ?? '',
+        date: now.millisecondsSinceEpoch,
+      );
+      final batch = FirebaseFirestore.instance.batch();
+      batch.set(messages.doc(), message.toJson());
+      batch.set(messages.parent!, {
+        'participants': FieldValue.arrayUnion([user.uid, widget.otherUserId]),
+        'lastMessage': text,
+        'lastMessageTime': Timestamp.fromMillisecondsSinceEpoch(message.date),
+      }, SetOptions(merge: true));
+      await batch.commit();
+      if (!mounted) return;
+      if (controller.text == draft) controller.clear();
+      if (_controller.hasClients) {
+        await _controller.animateTo(
+          0,
+          duration: const Duration(milliseconds: 300),
+          curve: Curves.easeOut,
+        );
+      }
+    } on FirebaseException {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Could not send your message. Please try again.'),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  Future<void> markMessageAsRead(
+    DocumentSnapshot<Map<String, dynamic>> doc,
+  ) async {
+    final data = doc.data()!;
     if (data['createdBy'] != currentUserId &&
         !(data['isRead'] as bool? ?? false)) {
       await doc.reference.update({
@@ -109,9 +120,12 @@ Future<void> sendMessage(String messageText) async {
 
   @override
   Widget build(BuildContext context) {
-    return StreamBuilder<QuerySnapshot>(
+    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
       stream: messages.orderBy('createdAt', descending: true).snapshots(),
       builder: (context, asyncSnapshot) {
+        if (asyncSnapshot.hasError) {
+          return const Center(child: Text('Unable to load this conversation.'));
+        }
         if (asyncSnapshot.hasData) {
           final docs = asyncSnapshot.data!.docs;
 
@@ -125,10 +139,7 @@ Future<void> sendMessage(String messageText) async {
             decoration: BoxDecoration(
               // color: context.color.chatboot,
               gradient: LinearGradient(
-                colors: [
-                  context.color.mainColor!,
-                  Colors.blue.shade400,
-                ],
+                colors: [context.color.mainColor!, Colors.blue.shade400],
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
               ),
@@ -232,19 +243,7 @@ Future<void> sendMessage(String messageText) async {
                       ),
                       const SizedBox(width: 8),
                       InkWell(
-                        onTap: () async {
-                          final text = controller.text.trim();
-
-                          if (text.isEmpty) return;
-
-                          await sendMessage(text);
-                          controller.clear();
-                          await _controller.animateTo(
-                            0,
-                            duration: const Duration(milliseconds: 300),
-                            curve: Curves.easeOut,
-                          );
-                        },
+                        onTap: _sending ? null : _sendMessage,
                         child: Container(
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
@@ -270,9 +269,7 @@ Future<void> sendMessage(String messageText) async {
             ),
           );
         } else {
-          return const Center(
-            child: CircularProgressIndicator(),
-          );
+          return const Center(child: CircularProgressIndicator());
         }
       },
     );

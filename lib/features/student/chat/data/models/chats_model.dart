@@ -15,12 +15,20 @@ class Message {
     return Message(
       message: jsonData['message'] as String,
       uId: jsonData['createdBy'] as String,
-      uName: jsonData['name'] as String,
-      uEmail: jsonData['emailUser'] as String,
-      date: (jsonData['createdAt'] as Timestamp).millisecondsSinceEpoch,
+      uName: jsonData['name'] as String? ?? 'No Name',
+      uEmail: jsonData['emailUser'] as String? ?? '',
+      date: _milliseconds(jsonData['createdAt']),
       isRead: jsonData['isRead'] as bool? ?? false,
-      readAt: jsonData['readAt'] as int?,
+      readAt: jsonData['readAt'] == null
+          ? null
+          : _milliseconds(jsonData['readAt']),
     );
+  }
+
+  static int _milliseconds(Object? value) {
+    if (value is Timestamp) return value.millisecondsSinceEpoch;
+    if (value is int) return value;
+    throw const FormatException('Invalid chat timestamp');
   }
 
   Map<String, dynamic> toJson() {
